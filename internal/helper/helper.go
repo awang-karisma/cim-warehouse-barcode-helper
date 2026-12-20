@@ -15,8 +15,9 @@ import (
 	"warehouse-barcode-helper/internal/printer"
 )
 
-// Version is reported by the status request.
-const Version = "0.1.0"
+// Version is reported by the status request. Release builds set it with -ldflags
+// to the version that semantic-release planned.
+var Version = "0.0.0-dev"
 
 // Helper is the local HTTP service with its settings and printer connection.
 type Helper struct {

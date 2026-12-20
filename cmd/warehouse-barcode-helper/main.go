@@ -29,11 +29,16 @@ const usage = `Usage:
 
 func main() {
 	settings := flag.String("settings", "", "settings `file`, created if missing (default settings.yaml in the user's configuration folder)")
+	version := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
 		fmt.Fprint(flag.CommandLine.Output(), usage)
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+	if *version {
+		fmt.Println(helper.Version)
+		return
+	}
 
 	command := flag.Arg(0)
 	known := command == "" || command == "install" || command == "uninstall"
