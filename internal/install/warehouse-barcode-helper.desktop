@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Warehouse Barcode Helper
+Comment=Starts the Helper on desktops that don't start graphical-session.target
+Exec=systemctl --user start warehouse-barcode-helper.service
+NoDisplay=true
+X-systemd-skip=true

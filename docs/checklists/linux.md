@@ -1,6 +1,33 @@
 # Linux checklist
 
-Steps to check by hand, because the automated tests stop at the HTTP service. Tick a step only after seeing it work.
+Steps to check by hand on a Print Station, because the automated tests only cover the HTTP service. Tick a step only after seeing it work.
+
+## Install
+
+Build the one file to copy, and run the commands as the user who prints, in a terminal on the desktop:
+
+```sh
+CGO_ENABLED=0 go build -o bin/warehouse-barcode-helper ./cmd/warehouse-barcode-helper
+```
+
+Without the printer:
+
+- [ ] `sudo bin/warehouse-barcode-helper install` refuses and changes nothing.
+- [ ] `bin/warehouse-barcode-helper install` finishes without asking for a password and prints where the program, settings and log are.
+- [ ] `systemctl --user status warehouse-barcode-helper` says `active (running)` and `enabled`.
+- [ ] The settings file it printed exists and has comments.
+- [ ] `journalctl --user -u warehouse-barcode-helper` shows the address the Helper listens on.
+- [ ] `~/.local/bin/warehouse-barcode-helper` exits with "another Helper is already running", and the first stays `active` with the same Main PID.
+- [ ] Change a comment in the settings file, then run `bin/warehouse-barcode-helper install` again. The Main PID is new and the change is still there.
+- [ ] `~/.local/bin/warehouse-barcode-helper install`, run from the installed file itself, also works.
+- [ ] Log out and in, or restart the computer. `systemctl --user status warehouse-barcode-helper` says `active (running)` without starting it.
+- [ ] `~/.local/bin/warehouse-barcode-helper uninstall` prints where the settings file is kept. The program is gone, the settings file is still there, and the service isn't found.
+- [ ] After another login, the Helper isn't running. Install it again to go on.
+
+With the printer:
+
+- [ ] After a login, with nothing started by hand, a label sent from the web app prints.
+- [ ] While several labels print, run `install`. It waits, all labels come out once, and the new Helper starts.
 
 ## Tray
 
