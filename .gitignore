@@ -1,0 +1,31 @@
+# Build output
+/bin/
+/dist/
+*.exe
+
+# Go tests and profiling
+*.test
+*.out
+*.prof
+
+# Local Go workspace
+go.work
+go.work.sum
+
+# Logs and local environment
+*.log
+.env
+.env.*
+!.env.example
+
+# Claude Code local files
+.claude/worktrees/
+.claude/settings.local.json
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
