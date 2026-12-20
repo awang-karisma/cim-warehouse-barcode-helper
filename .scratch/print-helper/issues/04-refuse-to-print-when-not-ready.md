@@ -20,3 +20,5 @@ Read all three problems from the standard ZPL fields given in the spec's Further
 ## Comments
 
 **2026-12-21:** Reading the status reply from the real KASSEN is untested: this was checked only with the fake printer and, for the Linux read, a pseudo-terminal standing in for the printer. Still to check by hand: `GET /v1/status` with the cover closed and open, and one print. If several problems are reported, the Helper gives cover open first, then out of paper, then paused.
+
+**2026-12-21:** Checked on the real KASSEN through the web app at `http://localhost:3000` in Zen, with the Helper run from a terminal. The status read through `~HS` said ready. With the cover open, the web app showed the cover open message and nothing was sent. With the cover closed, nine batches were sent and the user confirmed that the labels printed correctly.

@@ -11,7 +11,7 @@ func logJob(size int, fail *failure) {
 	switch {
 	case fail == nil:
 		slog.Info("job", "bytes", size, "result", "sent")
-	case fail.Code == codeCallerGone:
+	case fail.Code == codeCallerGone || fail.Code == codeShuttingDown:
 		slog.Warn("job", "bytes", size, "result", "dropped", "code", fail.Code, "message", fail.Message)
 	default:
 		slog.Warn("job", "bytes", size, "result", "failed", "code", fail.Code, "message", fail.Message)

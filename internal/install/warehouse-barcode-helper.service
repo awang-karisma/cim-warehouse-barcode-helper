@@ -1,0 +1,19 @@
+[Unit]
+Description=Warehouse Barcode Helper
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=notify
+ExecStart=%h/.local/bin/warehouse-barcode-helper
+Restart=on-failure
+RestartSec=5
+# Let a job being sent finish. A stuck printer ends it after 60 seconds.
+TimeoutStopSec=10min
+# Don't close a text editor opened from the Helper.
+KillMode=process
+
+[Install]
+WantedBy=graphical-session.target
