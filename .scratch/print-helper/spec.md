@@ -30,9 +30,9 @@ Before sending, the Helper asks the Label Printer whether it is ready. If it isn
 
 ### When something is wrong
 
-8. As a warehouse clerk, I want to be told the printer is out of paper before anything is sent, so that I can load a roll and try again.
+8. As a warehouse clerk, I want to be told the printer is out of paper before anything is sent, if the printer reports it, so that I can load a roll and try again.
 9. As a warehouse clerk, I want to be told the cover is open, so that I can close it.
-10. As a warehouse clerk, I want to be told the printer is paused, so that I can resume it.
+10. As a warehouse clerk, I want to be told the printer is paused, if the printer reports it, so that I can resume it.
 11. As a warehouse clerk, I want to be told the printer is unplugged or off, so that I know what to check.
 12. As a warehouse clerk, I want to know when the Helper isn't running, so that I don't blame the printer.
 13. As a warehouse clerk, I want a clear difference between "nothing was sent" and "some labels may have printed", so that I don't print duplicates.
@@ -92,7 +92,7 @@ Before sending, the Helper asks the Label Printer whether it is ready. If it isn
 - It listens only on the loopback address, on a fixed default port that can be changed in the settings. Paths are versioned.
 - **Status request:** returns the Helper's version, the printer's name if found, whether it is ready, and the reason if not.
 - **Print request:** JSON with the printer language and the print data as text. The MVP accepts only `zpl`. It replies once the printer has accepted all the data or the attempt has failed.
-- A successful reply means the printer accepted the data, not that every label came out.
+- A successful reply means the printer accepted the data, not that every label came out. The KASSEN accepts a job and still reports ready with no Label Roll loaded, so staff must check that the labels came out.
 - Every failure has a stable code, a plain English message for logs, and a field saying whether anything may have been sent.
 - Failures before sending: address not allowed, invalid request, unsupported language, request too large, printer not found, out of paper, cover open, paused, and printer not answering.
 - Failure after sending has started: interrupted. Some labels may have printed, so the caller must not resend automatically.
@@ -108,7 +108,7 @@ Before sending, the Helper asks the Label Printer whether it is ready. If it isn
 
 - The Helper finds the one connected USB printer that identifies itself as a ZPL printer. If it finds none or several and the settings don't name one, it reports printer not found with an explanation.
 - The printer is looked up for each job, so reconnecting it needs no restart.
-- Before each job the Helper sends ZPL's host status request, `~HS`, and reads out of paper, cover open and paused from the reply. The read has a short time limit.
+- Before each job the Helper sends ZPL's host status request, `~HS`, and reads out of paper, cover open and paused from the reply's standard ZPL fields (see Further Notes). The KASSEN only reports cover open; the other two are kept for printers that report them. The read has a short time limit.
 - Jobs are delivered one at a time in arrival order. Sending has a time limit, so a stuck printer can't block later jobs forever.
 - The Helper never retries a job.
 - On Linux it uses the kernel's USB printer device directly, without CUPS. The logged-in desktop user already has access on the development PC.
@@ -151,7 +151,7 @@ Before sending, the Helper asks the Label Printer whether it is ready. If it isn
   - size limit and unsupported language
   - settings applied on save, and invalid settings leaving the old ones active
   - the printer disappearing and returning between jobs
-- The fake printer's ready reply should use the KASSEN's real reply, given under Further Notes.
+- The fake printer's ready and cover open replies should use the KASSEN's real replies, recorded in ticket 01. Its out of paper and paused replies are the ready reply with the standard ZPL field set to `1`, because the KASSEN never gives them.
 - The real USB connection, tray, install, uninstall and starting at login are checked by hand with a short checklist per operating system.
 - This repo has no earlier tests to follow. The web app's ZPL tests already cover label positions and escaping, so they aren't repeated here.
 
@@ -180,11 +180,11 @@ Before sending, the Helper asks the Label Printer whether it is ready. If it isn
   1234,1
   ```
 
-- In standard ZPL, the first line's second and third fields are out of paper and paused, and the second line's third field is head (cover) open.
+- In standard ZPL, the first line's second and third fields are out of paper and paused, and the second line's third field is head (cover) open. Each is `1` when there is a problem.
+- The KASSEN sets only the cover open field. With no Label Roll, even after a label was sent, and after the pause command `~PP`, it still gave the ready reply. It has no pause button. Ticket 01 has every reply.
 
-**To prove first, because either could change the design:**
+**To prove first, because it could change the design:**
 
-1. The status reply changes when the cover is opened, the roll is removed and the printer is paused. Only the ready reply has been seen. If it doesn't change, the ready check can only detect a missing or silent printer, and stories 8 to 10 must be reconsidered.
-2. The hosted web app, on its HTTPS address, can reach the Helper from Zen, the browser on the development PC. Browsers may ask for permission before a website contacts a local address.
+1. The hosted web app, on its HTTPS address, can reach the Helper from Zen, the browser on the development PC. Browsers may ask for permission before a website contacts a local address.
 
 **Earlier plan:** the README in the `ricing/warehouse-print-helper` project is superseded by this spec wherever they differ.

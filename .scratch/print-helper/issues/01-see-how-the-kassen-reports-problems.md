@@ -13,7 +13,7 @@ The ready reply is already known and is in the spec's Further Notes. The script 
 - [x] The exact reply, or lack of one, is recorded in this ticket for: ready, cover open, no Label Roll, paused, and while printing
 - [x] Replies are also recorded after each problem is fixed, to show the status returns to ready
 - [x] This ticket states which of out of paper, cover open and paused can be detected, and from which reply fields
-- [ ] If any can't be detected, the spec's stories 8 to 10 and its list of failure codes are updated after checking with the user
+- [x] If any can't be detected, the spec's stories 8 to 10 and its list of failure codes are updated after checking with the user
 
 ## Answer
 
@@ -67,6 +67,10 @@ Every reply has three lines, each wrapped in STX (`0x02`) and ETX (`0x03`) and f
 
 - Don't use the second line's eighth field. It is `0` with the cover open and sometimes briefly while printing.
 - Don't compare the whole reply with the ready reply. The first line's fourth field changed from `0121` to `0118` during one print and was `0121` again later.
-- Don't rely on the first line's second and third fields (out of paper and paused in standard ZPL). They stayed `0` throughout.
+- The first line's second and third fields (out of paper and paused in standard ZPL) stayed `0` throughout, so on the KASSEN a `0` there doesn't mean a Label Roll is loaded.
 - The kernel's USB port status request (`LPGETSTATUS`) fails with an I/O error on this printer, so it can't be used instead.
 - It wasn't checked whether `~PP` really pauses the printer or is ignored.
+
+### Decision
+
+The user chose to keep the out of paper and paused failure codes for other printers that report them. The spec's stories 8 and 10, its printer and testing sections, and ticket 04 now say that the KASSEN only reports cover open. The list of failure codes is unchanged.
