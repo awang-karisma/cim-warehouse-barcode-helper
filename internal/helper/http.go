@@ -92,15 +92,7 @@ func ownHost(r *http.Request) bool {
 }
 
 func (h *Helper) status(w http.ResponseWriter, r *http.Request) {
-	status := statusReply{Version: Version}
-	if p, fail := h.findPrinter(settingsFor(r)); fail != nil {
-		status.Error = fail
-	} else {
-		status.Printer = &p.Name
-		status.Busy, status.Error = h.checkInTurn(r.Context(), p)
-		status.Ready = status.Error == nil
-	}
-	reply(w, http.StatusOK, status)
+	reply(w, http.StatusOK, h.currentStatus(r.Context(), settingsFor(r)))
 }
 
 func (h *Helper) print(w http.ResponseWriter, r *http.Request) {

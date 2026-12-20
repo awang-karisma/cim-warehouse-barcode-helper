@@ -34,7 +34,11 @@ type Helper struct {
 // the loopback address. If the file is invalid, the Helper listens on the
 // default port and refuses every request until the file is fixed.
 func New(settingsPath string, conn printer.Connection) (*Helper, error) {
-	h := &Helper{conn: conn, settingsFile: settingsFile{path: settingsPath}}
+	h := &Helper{
+		conn:         conn,
+		queue:        queue{closing: make(chan struct{})},
+		settingsFile: settingsFile{path: settingsPath},
+	}
 	port := defaultPort
 	if s := h.loadSettings(); s != nil {
 		port = s.Port
@@ -59,8 +63,9 @@ func (h *Helper) Addr() string {
 	return h.listener.Addr().String()
 }
 
-// Serve answers requests and applies saved settings until ctx ends, then lets
-// requests in progress finish.
+// Serve answers requests and applies saved settings until ctx ends. It then
+// drops the jobs still waiting and lets the one being sent finish. A Helper
+// serves only once.
 func (h *Helper) Serve(ctx context.Context) error {
 	var retiring sync.WaitGroup // servers on earlier ports, finishing their requests
 	defer retiring.Wait()
@@ -70,6 +75,7 @@ func (h *Helper) Serve(ctx context.Context) error {
 		case err := <-failed:
 			return err
 		case <-ctx.Done():
+			h.queue.dropJobs()
 			return server.Shutdown(context.Background())
 		case <-time.After(pollInterval):
 			if listener := h.reload(); listener != nil {

@@ -14,6 +14,7 @@ const (
 	codePaused              = "paused"
 	codePrinterNotAnswering = "printer_not_answering"
 	codeInterrupted         = "interrupted"
+	codeShuttingDown        = "shutting_down"
 
 	// codeCallerGone is only seen in the log.
 	codeCallerGone = "caller_gone"
@@ -34,7 +35,7 @@ func httpStatus(code string) int {
 		return http.StatusForbidden
 	case codeRequestTooLarge:
 		return http.StatusRequestEntityTooLarge
-	case codePrinterNotFound, codeOutOfPaper, codeCoverOpen, codePaused, codePrinterNotAnswering:
+	case codePrinterNotFound, codeOutOfPaper, codeCoverOpen, codePaused, codePrinterNotAnswering, codeShuttingDown:
 		return http.StatusServiceUnavailable
 	case codeInterrupted:
 		return http.StatusBadGateway
