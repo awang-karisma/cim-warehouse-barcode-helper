@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"warehouse-barcode-helper/internal/printer"
@@ -18,38 +20,71 @@ const Version = "0.1.0"
 
 // Helper is the local HTTP service with its settings and printer connection.
 type Helper struct {
-	settings settings
-	conn     printer.Connection
-	listener net.Listener
-	queue    queue
+	settings     atomic.Pointer[settings] // nil until the file has been valid once
+	settingsFile settingsFile
+	conn         printer.Connection
+	queue        queue // shared by the old and new server while the port changes
+
+	stateMu     sync.Mutex // guards the fields below
+	listener    net.Listener
+	settingsErr error
 }
 
-// New reads the settings file and starts listening on the loopback address.
+// New reads the settings file, creating it if missing, and starts listening on
+// the loopback address. If the file is invalid, the Helper listens on the
+// default port and refuses every request until the file is fixed.
 func New(settingsPath string, conn printer.Connection) (*Helper, error) {
-	s, err := loadSettings(settingsPath)
-	if err != nil {
-		return nil, err
+	h := &Helper{conn: conn, settingsFile: settingsFile{path: settingsPath}}
+	port := defaultPort
+	if s := h.loadSettings(); s != nil {
+		port = s.Port
 	}
-	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(s.Port)))
+	listener, err := listen(port)
 	if err != nil {
 		return nil, fmt.Errorf("can't listen for requests: %w", err)
 	}
-	return &Helper{settings: s, conn: conn, listener: listener}, nil
+	h.listener = listener
+	return h, nil
 }
 
-// Addr is the address the Helper listens on.
-func (h *Helper) Addr() string { return h.listener.Addr().String() }
+func listen(port int) (net.Listener, error) {
+	return net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+}
 
-// Serve answers requests until ctx ends, then lets requests in progress finish.
+// Addr is the address the Helper listens on. It changes with the port in the
+// settings.
+func (h *Helper) Addr() string {
+	h.stateMu.Lock()
+	defer h.stateMu.Unlock()
+	return h.listener.Addr().String()
+}
+
+// Serve answers requests and applies saved settings until ctx ends, then lets
+// requests in progress finish.
 func (h *Helper) Serve(ctx context.Context) error {
+	var retiring sync.WaitGroup // servers on earlier ports, finishing their requests
+	defer retiring.Wait()
+	server, failed := h.startServer(h.listener)
+	for {
+		select {
+		case err := <-failed:
+			return err
+		case <-ctx.Done():
+			return server.Shutdown(context.Background())
+		case <-time.After(pollInterval):
+			if listener := h.reload(); listener != nil {
+				old := server
+				server, failed = h.startServer(listener)
+				retiring.Go(func() { old.Shutdown(context.Background()) })
+			}
+		}
+	}
+}
+
+func (h *Helper) startServer(listener net.Listener) (*http.Server, <-chan error) {
 	// No ReadTimeout: it would also cancel the request while a long job is sent.
 	server := &http.Server{Handler: h.handler(), ReadHeaderTimeout: 10 * time.Second}
 	failed := make(chan error, 1)
-	go func() { failed <- server.Serve(h.listener) }()
-	select {
-	case err := <-failed:
-		return err
-	case <-ctx.Done():
-		return server.Shutdown(context.Background())
-	}
+	go func() { failed <- server.Serve(listener) }()
+	return server, failed
 }

@@ -39,7 +39,7 @@ func newSlowPrinter(t *testing.T) *slowPrinter {
 	}
 }
 
-func (s *slowPrinter) Open(p printer.Printer) (io.WriteCloser, error) {
+func (s *slowPrinter) Open(p printer.Printer) (printer.Session, error) {
 	if s.opening != nil {
 		s.opening()
 	}
@@ -51,18 +51,21 @@ func (s *slowPrinter) Open(p printer.Printer) (io.WriteCloser, error) {
 }
 
 type slowSession struct {
-	io.WriteCloser
+	printer.Session
 	printer *slowPrinter
 }
 
 func (s *slowSession) Close() error {
 	s.printer.inUse.Store(false)
-	return s.WriteCloser.Close()
+	return s.Session.Close()
 }
 
 func (s *slowSession) Write(data []byte) (int, error) {
+	if string(data) == "~HS" {
+		return s.Session.Write(data)
+	}
 	half := len(data) / 2
-	s.WriteCloser.Write(data[:half])
+	s.Session.Write(data[:half])
 	select {
 	case s.printer.halfway <- string(data):
 	case <-s.printer.ended:
@@ -76,7 +79,7 @@ func (s *slowSession) Write(data []byte) (int, error) {
 	case <-s.printer.ended:
 		return half, errors.New("the test ended")
 	}
-	n, err := s.WriteCloser.Write(data[half:])
+	n, err := s.Session.Write(data[half:])
 	return half + n, err
 }
 
@@ -161,13 +164,43 @@ func TestStatusDuringAJobAnswersWithoutTouchingThePrinter(t *testing.T) {
 	status := request(t, "GET", url+"/v1/status", "", nil)
 	fake.goOn <- nil
 
-	if status.status != http.StatusOK || !strings.Contains(status.body, `"printer":"KASSEN E4602"`) {
+	if status.status != http.StatusOK || !strings.Contains(status.body, `"printer":"KASSEN E4602","ready":true,"busy":true`) {
 		t.Errorf("status during a job: got %d %s", status.status, status.body)
 	}
 	wantPrinted(t, waitFor(t, "the reply", printed))
-	if got := fake.got(); got != zpl {
-		t.Errorf("printer received %q, want %q", got, zpl)
+	if got := fake.got(); got != zpl || fake.asked != 1 {
+		t.Errorf("printer received %q and %d status requests, want %q and only the job's own", got, fake.asked, zpl)
 	}
+}
+
+func TestJobThatArrivesDuringAStatusCheckWaitsForIt(t *testing.T) {
+	fake := newSlowPrinter(t)
+	checking, goOn := make(chan string, 1), make(chan struct{})
+	var opened atomic.Int32
+	fake.opening = func() {
+		if opened.Add(1) == 1 {
+			checking <- "the status check"
+			<-goOn
+		}
+	}
+	url := start(t, fake, "")
+
+	status := make(chan reply, 1)
+	go func() { status <- request(t, "GET", url+"/v1/status", "", nil) }()
+	waitFor(t, "the status check", checking)
+	printed := send(t, t.Context(), url, "^XA^XZ")
+	letArrive()
+	if n := opened.Load(); n != 1 {
+		t.Errorf("the printer was opened %d times during the check", n)
+	}
+	close(goOn)
+
+	if r := waitFor(t, "the status", status); !strings.Contains(r.body, `"ready":true,"busy":false`) {
+		t.Errorf("status: got %d %s", r.status, r.body)
+	}
+	waitFor(t, "the job to start", fake.halfway)
+	fake.goOn <- nil
+	wantPrinted(t, waitFor(t, "the reply", printed))
 }
 
 func TestJobAfterAStuckOneProceeds(t *testing.T) {

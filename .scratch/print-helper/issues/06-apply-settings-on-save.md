@@ -4,15 +4,15 @@
 
 **Blocked by:** 03 (Print a job from an allowed address)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Spec:** `../spec.md`
 
-- [ ] A commented settings file is created in the user's configuration folder if missing; an existing one is never overwritten
-- [ ] Saved changes to the allowed addresses, port and printer choice apply without a restart
-- [ ] Changes are noticed from editors that replace the file on save, as well as those that write to it directly
-- [ ] An invalid file leaves the previous settings active and logs an error naming the problem and, where possible, the line
-- [ ] If the file is invalid at startup, the Helper runs but refuses print requests until it's fixed
-- [ ] If a new port is already in use, the old port keeps working and the error is reported
-- [ ] A job in progress finishes normally when settings change
-- [ ] Automated tests check these behaviours through the HTTP service, except the file comments
+- [x] A commented settings file is created in the user's configuration folder if missing; an existing one is never overwritten
+- [x] Saved changes to the allowed addresses, port and printer choice apply without a restart
+- [x] Changes are noticed from editors that replace the file on save, as well as those that write to it directly
+- [x] An invalid file leaves the previous settings active and logs an error naming the problem and, where possible, the line
+- [x] If the file is invalid at startup, the Helper runs but refuses print requests until it's fixed
+- [x] If a new port is already in use, the old port keeps working and the error is reported
+- [x] A job in progress finishes normally when settings change
+- [x] Automated tests check these behaviours through the HTTP service, except the file comments

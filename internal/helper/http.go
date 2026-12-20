@@ -17,7 +17,8 @@ type statusReply struct {
 	Version string   `json:"version"`
 	Printer *string  `json:"printer"`
 	Ready   bool     `json:"ready"`
-	Error   *failure `json:"error,omitzero"` // the reason it isn't ready
+	Busy    bool     `json:"busy"` // printing, so a new job would wait its turn
+	Error   *failure `json:"error,omitzero"`
 }
 
 type printRequest struct {
@@ -56,14 +57,21 @@ func (h *Helper) listedOnly(next http.Handler) http.Handler {
 			refuse(w, &failure{Code: codeAddressNotAllowed, Message: fmt.Sprintf("%q isn't the Helper's own address", r.Host)})
 			return
 		}
+		s := h.settings.Load()
+		if s == nil {
+			// The web addresses are unknown, so this is the same refusal as for
+			// an unlisted one. No web page can read it; the log has the details.
+			refuse(w, &failure{Code: codeAddressNotAllowed, Message: "the settings file has an error, so no web address is allowed until it's fixed"})
+			return
+		}
 		origin := r.Header.Get("Origin")
-		if !slices.Contains(h.settings.AllowedAddresses, origin) {
+		if !slices.Contains(s.AllowedAddresses, origin) {
 			refuse(w, &failure{Code: codeAddressNotAllowed, Message: fmt.Sprintf("the web address %q isn't listed in the settings", origin)})
 			return
 		}
 		header.Set("Access-Control-Allow-Origin", origin)
 		if r.Method != http.MethodOptions {
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(w, withSettings(r, s))
 			return
 		}
 		header.Set("Access-Control-Allow-Methods", "GET, POST")
@@ -85,16 +93,12 @@ func ownHost(r *http.Request) bool {
 
 func (h *Helper) status(w http.ResponseWriter, r *http.Request) {
 	status := statusReply{Version: Version}
-	if p, fail := h.findPrinter(); fail != nil {
+	if p, fail := h.findPrinter(settingsFor(r)); fail != nil {
 		status.Error = fail
 	} else {
 		status.Printer = &p.Name
-		if session, fail := h.openReady(p); fail != nil {
-			status.Error = fail
-		} else {
-			session.Close()
-			status.Ready = true
-		}
+		status.Busy, status.Error = h.checkInTurn(r.Context(), p)
+		status.Ready = status.Error == nil
 	}
 	reply(w, http.StatusOK, status)
 }
@@ -105,7 +109,7 @@ func (h *Helper) print(w http.ResponseWriter, r *http.Request) {
 		refuse(w, fail)
 		return
 	}
-	p, fail := h.deliverInTurn(r.Context(), []byte(req.Data))
+	p, fail := h.deliverInTurn(r.Context(), settingsFor(r), []byte(req.Data))
 	if fail != nil {
 		refuse(w, fail)
 		return

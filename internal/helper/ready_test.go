@@ -48,8 +48,8 @@ func wantNotReady(t *testing.T, fake *fakePrinter, code string) {
 	}
 }
 
-// wantPrinted checks that a job is delivered whole.
-func wantPrinted(t *testing.T, fake *fakePrinter) {
+// wantReady checks that the printer counts as ready, so a job is delivered whole.
+func wantReady(t *testing.T, fake *fakePrinter) {
 	t.Helper()
 	fake.connect(kassen)
 	url := start(t, fake, "")
@@ -88,7 +88,7 @@ func TestReadyReplies(t *testing.T) {
 		"one byte at a time":   strings.Split(readyReply, ""),
 		"no final line ending": {strings.TrimSuffix(readyReply, "\r\n")},
 	} {
-		t.Run(name, func(t *testing.T) { wantPrinted(t, &fakePrinter{replies: replies}) })
+		t.Run(name, func(t *testing.T) { wantReady(t, &fakePrinter{replies: replies}) })
 	}
 }
 
@@ -140,7 +140,7 @@ func TestLateReplyIsNotTakenForTheNewOne(t *testing.T) {
 		wantNotReady(t, &fakePrinter{unread: []string{readyReply}, replies: []string{coverOpenReply}}, "cover_open")
 	})
 	t.Run("late open, now ready", func(t *testing.T) {
-		wantPrinted(t, &fakePrinter{unread: []string{coverOpenReply[:50], coverOpenReply[50:]}})
+		wantReady(t, &fakePrinter{unread: []string{coverOpenReply[:50], coverOpenReply[50:]}})
 	})
 }
 
@@ -164,5 +164,5 @@ func TestPrinterThatRecoversPrintsAgain(t *testing.T) {
 	fake := &fakePrinter{replies: []string{coverOpenReply}}
 	wantNotReady(t, fake, "cover_open")
 	fake.replies = nil
-	wantPrinted(t, fake)
+	wantReady(t, fake)
 }

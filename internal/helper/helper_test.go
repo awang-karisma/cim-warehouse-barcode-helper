@@ -141,6 +141,13 @@ func startListing(t *testing.T, conn printer.Connection, address, extraSettings 
 	t.Helper()
 	port := freePort(t)
 	path := writeSettings(t, fmt.Sprintf("allowed_addresses:\n  - %s\nport: %d\n%s", address, port, extraSettings))
+	run(t, path, conn)
+	return fmt.Sprintf("http://127.0.0.1:%d", port)
+}
+
+// run runs the Helper with a settings file until the test ends.
+func run(t *testing.T, path string, conn printer.Connection) *helper.Helper {
+	t.Helper()
 	h, err := helper.New(path, conn)
 	if err != nil {
 		t.Fatal(err)
@@ -154,7 +161,7 @@ func startListing(t *testing.T, conn printer.Connection, address, extraSettings 
 			t.Errorf("Serve: %v", err)
 		}
 	})
-	return fmt.Sprintf("http://127.0.0.1:%d", port)
+	return h
 }
 
 func writeSettings(t *testing.T, content string) string {
@@ -256,7 +263,7 @@ func TestStatusNamesThePrinter(t *testing.T) {
 
 	r := request(t, "GET", url+"/v1/status", "", nil)
 
-	want := `{"version":"` + helper.Version + `","printer":"KASSEN E4602","ready":true}`
+	want := `{"version":"` + helper.Version + `","printer":"KASSEN E4602","ready":true,"busy":false}`
 	if r.status != http.StatusOK || r.body != want {
 		t.Errorf("got %d %s, want %s", r.status, r.body, want)
 	}
@@ -493,25 +500,6 @@ func TestLargeJobWithinTheLimitIsDeliveredWhole(t *testing.T) {
 
 	if r.status != http.StatusOK || fake.got() != zpl {
 		t.Errorf("got %d %s, printer received %d bytes", r.status, r.body, len(fake.got()))
-	}
-}
-
-func TestInvalidSettingsAreReported(t *testing.T) {
-	tests := map[string]struct{ settings, mention string }{
-		"misspelled setting":       {"allowed_adresses: []\n", "line 1"},
-		"port that isn't a number": {"printer: KASSEN E4602\nport: abc\n", "line 2"},
-		"port out of range":        {"port: 70000\n", "70000"},
-		"address with a path":      {"allowed_addresses: [https://labels.example.com/app]\n", "https://labels.example.com/app"},
-		"address without a scheme": {"allowed_addresses: [labels.example.com]\n", "labels.example.com"},
-		"address with a wildcard":  {"allowed_addresses: ['https://*.example.com']\n", "*.example.com"},
-	}
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			_, err := helper.New(writeSettings(t, tt.settings), &fakePrinter{})
-			if err == nil || !strings.Contains(err.Error(), tt.mention) {
-				t.Errorf("got error %v, want one mentioning %q", err, tt.mention)
-			}
-		})
 	}
 }
 

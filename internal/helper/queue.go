@@ -9,14 +9,30 @@ import (
 )
 
 // deliverInTurn delivers a job once all earlier jobs have ended, and logs it.
-func (h *Helper) deliverInTurn(ctx context.Context, data []byte) (p printer.Printer, fail *failure) {
+func (h *Helper) deliverInTurn(ctx context.Context, s *settings, data []byte) (p printer.Printer, fail *failure) {
 	defer func() { logJob(len(data), fail) }()
 	done, ok := h.queue.waitForJob(ctx)
 	if !ok {
 		return printer.Printer{}, callerGone()
 	}
 	defer done()
-	return h.deliver(ctx, data)
+	return h.deliver(ctx, s, data)
+}
+
+// checkInTurn checks that a printer is ready. While jobs are using or waiting for
+// the printer it only says so, because asking would disturb them.
+func (h *Helper) checkInTurn(ctx context.Context, p printer.Printer) (busy bool, fail *failure) {
+	done, ok := h.queue.tryForCheck(ctx)
+	if !ok {
+		return true, nil
+	}
+	defer done()
+	session, fail := h.openReady(p)
+	if fail != nil {
+		return false, fail
+	}
+	session.Close()
+	return false, nil
 }
 
 func callerGone() *failure {

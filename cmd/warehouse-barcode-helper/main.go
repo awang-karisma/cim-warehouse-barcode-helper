@@ -15,7 +15,7 @@ import (
 )
 
 func main() {
-	settings := flag.String("settings", "", "settings `file` (default settings.yaml in the user's configuration folder)")
+	settings := flag.String("settings", "", "settings `file`, created if missing (default settings.yaml in the user's configuration folder)")
 	flag.Parse()
 	if err := run(*settings); err != nil {
 		log.Fatal(err)

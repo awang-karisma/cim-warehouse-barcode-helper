@@ -10,8 +10,8 @@ import (
 
 // deliver sends data to the Label Printer unchanged and returns the printer used.
 // Once sending has started it goes on to the end, even if the caller leaves.
-func (h *Helper) deliver(ctx context.Context, data []byte) (printer.Printer, *failure) {
-	p, fail := h.findPrinter()
+func (h *Helper) deliver(ctx context.Context, s *settings, data []byte) (printer.Printer, *failure) {
+	p, fail := h.findPrinter(s)
 	if fail != nil {
 		return p, fail
 	}
@@ -35,7 +35,7 @@ func (h *Helper) deliver(ctx context.Context, data []byte) (printer.Printer, *fa
 
 // findPrinter looks up the printer named in the settings, or else the only
 // connected ZPL printer.
-func (h *Helper) findPrinter() (printer.Printer, *failure) {
+func (h *Helper) findPrinter(s *settings) (printer.Printer, *failure) {
 	notFound := func(format string, args ...any) (printer.Printer, *failure) {
 		return printer.Printer{}, &failure{Code: codePrinterNotFound, Message: fmt.Sprintf(format, args...)}
 	}
@@ -44,7 +44,7 @@ func (h *Helper) findPrinter() (printer.Printer, *failure) {
 	if err != nil {
 		return notFound("can't look for USB printers: %v", err)
 	}
-	chosen := h.settings.Printer
+	chosen := s.Printer
 	var matches []printer.Printer
 	for _, p := range connected {
 		if chosen == "" && p.ZPL || chosen != "" && strings.EqualFold(p.Name, chosen) {
