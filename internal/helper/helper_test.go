@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -173,14 +175,26 @@ func writeSettings(t *testing.T, content string) string {
 	return path
 }
 
+// lastPort starts at a random place, so that test runs at the same time rarely
+// meet. It stays below the ports that systems give to outgoing connections.
+var lastPort = func() *atomic.Int32 {
+	var port atomic.Int32
+	port.Store(20000 + rand.Int32N(8000))
+	return &port
+}()
+
+// freePort returns a port that no other test gets.
 func freePort(t *testing.T) int {
 	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	for range 1000 {
+		port := int(lastPort.Add(1))
+		if l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port)); err == nil {
+			l.Close()
+			return port
+		}
 	}
-	defer l.Close()
-	return l.Addr().(*net.TCPAddr).Port
+	t.Fatal("found no free port")
+	return 0
 }
 
 type reply struct {

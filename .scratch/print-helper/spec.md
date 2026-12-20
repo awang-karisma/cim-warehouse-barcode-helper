@@ -90,7 +90,7 @@ Before sending, the Helper asks the Label Printer whether it is ready. If it isn
 ### Local HTTP service
 
 - It listens only on the loopback address, on a fixed default port that can be changed in the settings. Paths are versioned.
-- **Status request:** returns the Helper's version, the printer's name if found, whether it is ready, and the reason if not.
+- **Status request:** returns the Helper's version, the printer's name if found, whether it is ready, and the reason if not. While a job is printing it says busy and ready without asking the printer, because a new job would wait its turn.
 - **Print request:** JSON with the printer language and the print data as text. The MVP accepts only `zpl`. It replies once the printer has accepted all the data or the attempt has failed.
 - A successful reply means the printer accepted the data, not that every label came out. The KASSEN accepts a job and still reports ready with no Label Roll loaded, so staff must check that the labels came out.
 - Every failure has a stable code, a plain English message for logs, and a field saying whether anything may have been sent.

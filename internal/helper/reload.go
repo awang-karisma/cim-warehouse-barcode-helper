@@ -126,9 +126,9 @@ func (h *Helper) reportSettings(err error) {
 		err = fmt.Errorf("%s: %w", h.settingsFile.path, err)
 	}
 	h.stateMu.Lock()
+	defer h.stateMu.Unlock() // after logging, so whoever sees the error finds it in the log
 	previous := h.settingsErr
 	h.settingsErr = err
-	h.stateMu.Unlock()
 	if err != nil && (previous == nil || previous.Error() != err.Error()) {
 		log.Printf("Settings error in %v", err)
 	}
