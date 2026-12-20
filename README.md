@@ -13,6 +13,12 @@ tar -xzf warehouse-barcode-helper-linux-x86_64-*.tar.gz
 
 It starts right away and at every login. The command prints where the program, settings and log are. Run it again from a newer file to update, or use `uninstall` to remove it.
 
+The [full guide](docs/guide/src/content/docs/setup/install-helper.md) covers settings, the tray and fixing problems.
+
+### Try it on Windows
+
+The Windows version is a trial. It has no installer or tray yet, and printing from it hasn't been tested. Unpack the `windows-x86_64` zip and follow the steps in [ticket 11](.scratch/print-helper/issues/11-print-from-windows.md#comments).
+
 ## Develop
 
 ```sh

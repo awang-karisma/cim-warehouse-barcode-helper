@@ -33,12 +33,23 @@ jobs:
       - name: Format
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - name: Vet
-        # The Windows version isn't released yet, but must keep compiling.
         run: |
           go vet ./...
           GOOS=windows go vet ./...
       - name: Test
         run: go test -race ./...
+
+  verify-windows:
+    # Only informs, until ticket 11 has shown that the Helper works on Windows.
+    name: Test on Windows
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
 
   plan:
     name: Plan release
@@ -68,10 +79,22 @@ jobs:
         run: node scripts/release.mjs plan
 
   build:
-    name: Build linux-x86_64
+    name: Build ${{ matrix.target }}
     needs: plan
     if: needs.plan.outputs.version != ''
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - target: linux-x86_64
+            os: ubuntu-latest
+            exe: warehouse-barcode-helper
+          - target: windows-x86_64
+            os: windows-latest
+            exe: warehouse-barcode-helper.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     env:
       APP_VERSION: ${{ needs.plan.outputs.version }}
     steps:
@@ -81,27 +104,31 @@ jobs:
           go-version-file: go.mod
       - name: Build
         env:
-          CGO_ENABLED: '0' # one file that runs on any Linux distribution
+          CGO_ENABLED: '0' # one file that needs nothing else installed
           GOARCH: amd64
         run: >-
           go build -trimpath
           -ldflags "-s -w -X warehouse-barcode-helper/internal/helper.Version=$APP_VERSION"
-          -o bin/warehouse-barcode-helper ./cmd/warehouse-barcode-helper
+          -o "bin/${{ matrix.exe }}" ./cmd/warehouse-barcode-helper
       - name: Check embedded version
         run: |
-          out=$(bin/warehouse-barcode-helper -version)
+          out=$("bin/${{ matrix.exe }}" -version)
           echo "$out"
           [[ $out == "$APP_VERSION" ]] || { echo "::error::the program reports '$out', expected $APP_VERSION"; exit 1; }
       - name: Package
-        # An archive, because a plain download would lose permission to run.
+        # An archive, because a plain download would lose permission to run on Linux.
         run: |
           mkdir -p dist
-          base="warehouse-barcode-helper-linux-x86_64-${APP_VERSION}"
-          tar -czf "dist/$base.tar.gz" -C bin warehouse-barcode-helper
+          base="warehouse-barcode-helper-${{ matrix.target }}-${APP_VERSION}"
+          if [[ $RUNNER_OS == Windows ]]; then
+            (cd bin && 7z a "../dist/$base.zip" "${{ matrix.exe }}")
+          else
+            tar -czf "dist/$base.tar.gz" -C bin "${{ matrix.exe }}"
+          fi
           echo "Built **$base** ($(git rev-parse --short HEAD))" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: bin-linux-x86_64
+          name: bin-${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
 
