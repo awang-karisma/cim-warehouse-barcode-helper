@@ -15,6 +15,7 @@ Then add each page to the `sidebar` in the web app's `docs/astro.config.mjs`. Th
 | Page | Sidebar group | Entry |
 | --- | --- | --- |
 | `setup/connect-helper.md` | Development & deployment | `'setup/connect-helper'` |
+| `setup/install-helper.md` | Administration | `'setup/install-helper'` |
 
 ## Add the terms to the glossary
 
