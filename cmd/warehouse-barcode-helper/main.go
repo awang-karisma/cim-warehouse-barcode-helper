@@ -12,6 +12,7 @@ import (
 
 	"warehouse-barcode-helper/internal/helper"
 	"warehouse-barcode-helper/internal/printer"
+	"warehouse-barcode-helper/internal/tray"
 )
 
 func main() {
@@ -37,5 +38,6 @@ func run(settings string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	context.AfterFunc(ctx, stop) // a second Ctrl+C ends the program right away
 	log.Printf("Helper %s listening on http://%s", helper.Version, h.Addr())
+	tray.Start(ctx, h, settings, stop)
 	return h.Serve(ctx)
 }
