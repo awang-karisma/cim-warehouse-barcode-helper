@@ -21,6 +21,7 @@ type Helper struct {
 	settings settings
 	conn     printer.Connection
 	listener net.Listener
+	queue    queue
 }
 
 // New reads the settings file and starts listening on the loopback address.

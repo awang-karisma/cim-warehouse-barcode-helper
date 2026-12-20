@@ -98,7 +98,7 @@ func (h *Helper) print(w http.ResponseWriter, r *http.Request) {
 		refuse(w, fail)
 		return
 	}
-	p, fail := h.deliver([]byte(req.Data))
+	p, fail := h.deliverInTurn(r.Context(), []byte(req.Data))
 	if fail != nil {
 		refuse(w, fail)
 		return

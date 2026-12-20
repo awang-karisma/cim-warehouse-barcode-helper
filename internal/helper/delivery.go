@@ -1,6 +1,7 @@
 package helper
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -8,7 +9,8 @@ import (
 )
 
 // deliver sends data to the Label Printer unchanged and returns the printer used.
-func (h *Helper) deliver(data []byte) (printer.Printer, *failure) {
+// Once sending has started it goes on to the end, even if the caller leaves.
+func (h *Helper) deliver(ctx context.Context, data []byte) (printer.Printer, *failure) {
 	p, fail := h.findPrinter()
 	if fail != nil {
 		return p, fail
@@ -18,6 +20,9 @@ func (h *Helper) deliver(data []byte) (printer.Printer, *failure) {
 		return p, &failure{Code: codePrinterNotAnswering, Message: fmt.Sprintf("can't open %s: %v", p.Name, err)}
 	}
 	defer session.Close()
+	if ctx.Err() != nil {
+		return p, callerGone()
+	}
 	if _, err := session.Write(data); err != nil {
 		return p, &failure{
 			Code:        codeInterrupted,

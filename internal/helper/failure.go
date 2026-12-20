@@ -11,6 +11,9 @@ const (
 	codePrinterNotFound     = "printer_not_found"
 	codePrinterNotAnswering = "printer_not_answering"
 	codeInterrupted         = "interrupted"
+
+	// codeCallerGone is only seen in the log.
+	codeCallerGone = "caller_gone"
 )
 
 // failure tells the caller why a request failed.
