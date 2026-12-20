@@ -374,6 +374,9 @@ func TestListedAddressesCanReadReplies(t *testing.T) {
 		if got := r.header.Get("Vary"); got != "Origin" {
 			t.Errorf("Vary is %q", got)
 		}
+		if got := r.header.Get("Cache-Control"); got != "no-store" {
+			t.Errorf("Cache-Control is %q, so a browser could show an old status", got)
+		}
 	}
 }
 

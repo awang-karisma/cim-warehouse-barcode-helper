@@ -136,6 +136,7 @@ func refuse(w http.ResponseWriter, fail *failure) {
 
 func reply(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store") // an old status would mislead
 	w.WriteHeader(status)
 	json.MarshalWrite(w, body) // a failure here means the caller has gone away
 }
