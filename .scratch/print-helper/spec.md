@@ -108,7 +108,7 @@ Before sending, the Helper asks the Label Printer whether it is ready. If it isn
 
 - The Helper finds the one connected USB printer that identifies itself as a ZPL printer. If it finds none or several and the settings don't name one, it reports printer not found with an explanation.
 - The printer is looked up for each job, so reconnecting it needs no restart.
-- Before each job the Helper sends ZPL's host status request, `~HS`, and reads out of paper, cover open and paused from the reply's standard ZPL fields (see Further Notes). The KASSEN only reports cover open; the other two are kept for printers that report them. The read has a short time limit.
+- Before each job the Helper sends ZPL's host status request, `~HS`, and reads out of paper, cover open and paused from the reply's standard ZPL fields (see Further Notes). Out of paper and paused are kept for printers that report them. The read has a short time limit.
 - Jobs are delivered one at a time in arrival order. Sending has a time limit, so a stuck printer can't block later jobs forever.
 - The Helper never retries a job.
 - On Linux it uses the kernel's USB printer device directly, without CUPS. The logged-in desktop user already has access on the development PC.
@@ -151,7 +151,7 @@ Before sending, the Helper asks the Label Printer whether it is ready. If it isn
   - size limit and unsupported language
   - settings applied on save, and invalid settings leaving the old ones active
   - the printer disappearing and returning between jobs
-- The fake printer's ready and cover open replies should use the KASSEN's real replies, recorded in ticket 01. Its out of paper and paused replies are the ready reply with the standard ZPL field set to `1`, because the KASSEN never gives them.
+- The fake printer's ready and cover open replies should use the KASSEN's real replies, recorded in ticket 01. Its out of paper and paused replies are the ready reply with the standard ZPL field set to `1`, because the KASSEN wasn't seen to give them.
 - The real USB connection, tray, install, uninstall and starting at login are checked by hand with a short checklist per operating system.
 - This repo has no earlier tests to follow. The web app's ZPL tests already cover label positions and escaping, so they aren't repeated here.
 
@@ -181,7 +181,7 @@ Before sending, the Helper asks the Label Printer whether it is ready. If it isn
   ```
 
 - In standard ZPL, the first line's second and third fields are out of paper and paused, and the second line's third field is head (cover) open. Each is `1` when there is a problem.
-- The KASSEN sets only the cover open field. With no Label Roll, even after a label was sent, and after the pause command `~PP`, it still gave the ready reply. It has no pause button. Ticket 01 has every reply.
+- Cover open is the only one of these the KASSEN was seen to report. With no Label Roll, even after a label was sent, it still gave the ready reply. It also did after the pause command `~PP`, but it may have ignored that command, and it has no pause button. Ticket 01 has every reply.
 
 **To prove first, because it could change the design:**
 

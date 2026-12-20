@@ -2,7 +2,7 @@
 
 **What to build:** Before each job, the Helper asks the Label Printer for its status. If there is a problem it can detect, nothing is sent and the caller is told which problem it is. The status request reports the same information, so the web app can warn staff before they print.
 
-Read all three problems from the standard ZPL fields given in the spec's Further Notes. Ticket 01 found that the KASSEN only reports cover open. Out of paper and paused are kept for other printers that report them, so a KASSEN with no Label Roll is still reported as ready.
+Read all three problems from the standard ZPL fields given in the spec's Further Notes. In ticket 01 the KASSEN only reported cover open. Out of paper and paused are kept for other printers that report them, so a KASSEN with no Label Roll is still reported as ready. Check only those three fields: others change while printing.
 
 **Blocked by:** 01 (See how the KASSEN reports problems), 03 (Print a job from an allowed address)
 
