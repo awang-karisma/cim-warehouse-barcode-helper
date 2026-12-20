@@ -9,6 +9,9 @@ const (
 	codeUnsupportedLanguage = "unsupported_language"
 	codeRequestTooLarge     = "request_too_large"
 	codePrinterNotFound     = "printer_not_found"
+	codeOutOfPaper          = "out_of_paper"
+	codeCoverOpen           = "cover_open"
+	codePaused              = "paused"
 	codePrinterNotAnswering = "printer_not_answering"
 	codeInterrupted         = "interrupted"
 
@@ -31,7 +34,7 @@ func httpStatus(code string) int {
 		return http.StatusForbidden
 	case codeRequestTooLarge:
 		return http.StatusRequestEntityTooLarge
-	case codePrinterNotFound, codePrinterNotAnswering:
+	case codePrinterNotFound, codeOutOfPaper, codeCoverOpen, codePaused, codePrinterNotAnswering:
 		return http.StatusServiceUnavailable
 	case codeInterrupted:
 		return http.StatusBadGateway

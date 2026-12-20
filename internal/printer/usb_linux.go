@@ -3,7 +3,6 @@ package printer
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -60,7 +59,7 @@ func parseDeviceID(id string) (name string, zpl bool) {
 	return strings.TrimSpace(maker + " " + model), zpl
 }
 
-func (USB) Open(p Printer) (io.WriteCloser, error) {
+func (USB) Open(p Printer) (Session, error) {
 	// Not os.OpenFile, which would switch the device to non-blocking writes.
 	// Those return before the printer has accepted the data and hide errors.
 	fd, err := unix.Open(p.Path, unix.O_RDWR|unix.O_CLOEXEC, 0)
@@ -78,6 +77,36 @@ type usbSession struct{ file *os.File }
 // Close lets a chunk the printer is still holding up finish in the background;
 // the printer can't be opened again until then.
 func (s usbSession) Close() error { return s.file.Close() }
+
+func (s usbSession) ReadWithin(limit time.Duration, buf []byte) (int, error) {
+	// The device blocks, so it is only read once poll says that won't wait.
+	deadline := time.Now().Add(limit)
+	fds := []unix.PollFd{{Fd: int32(s.file.Fd()), Events: unix.POLLIN}}
+	for {
+		left := max(0, time.Until(deadline))
+		ready, err := unix.Poll(fds, int((left+time.Millisecond-1)/time.Millisecond))
+		switch {
+		case err == unix.EINTR:
+		case err != nil:
+			return 0, &os.PathError{Op: "poll", Path: s.file.Name(), Err: err}
+		case ready > 0 && fds[0].Revents&unix.POLLIN == 0:
+			return 0, errors.New("it was disconnected")
+		case ready > 0:
+			n, err := unix.Read(int(fds[0].Fd), buf)
+			if err != nil && err != unix.EINTR {
+				return 0, &os.PathError{Op: "read", Path: s.file.Name(), Err: err}
+			}
+			if n > 0 {
+				return n, nil
+			}
+			// A printer may send an empty packet, which isn't the end of its data.
+			time.Sleep(min(10*time.Millisecond, left))
+		}
+		if !time.Now().Before(deadline) {
+			return 0, os.ErrDeadlineExceeded
+		}
+	}
+}
 
 func (s usbSession) Write(data []byte) (int, error) {
 	// A blocked write can't be given a deadline, so it runs on its own. The

@@ -16,7 +16,8 @@ const maxRequestSize = 10 << 20
 type statusReply struct {
 	Version string   `json:"version"`
 	Printer *string  `json:"printer"`
-	Error   *failure `json:"error,omitzero"`
+	Ready   bool     `json:"ready"`
+	Error   *failure `json:"error,omitzero"` // the reason it isn't ready
 }
 
 type printRequest struct {
@@ -88,6 +89,12 @@ func (h *Helper) status(w http.ResponseWriter, r *http.Request) {
 		status.Error = fail
 	} else {
 		status.Printer = &p.Name
+		if session, fail := h.openReady(p); fail != nil {
+			status.Error = fail
+		} else {
+			session.Close()
+			status.Ready = true
+		}
 	}
 	reply(w, http.StatusOK, status)
 }

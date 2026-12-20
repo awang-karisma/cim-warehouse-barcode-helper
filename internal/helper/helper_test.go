@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"warehouse-barcode-helper/internal/helper"
 	"warehouse-barcode-helper/internal/printer"
@@ -28,8 +29,16 @@ type fakePrinter struct {
 	mu        sync.Mutex
 	connected []printer.Printer
 	openErr   error
-	failAfter int // bytes accepted before a write fails; 0 means never
-	received  map[string][]byte
+	failAfter int               // bytes accepted before a write fails; 0 means never
+	received  map[string][]byte // without status requests
+
+	asked    int      // status requests received
+	replies  []string // what a status request makes it send, piece by piece; nil means ready
+	unread   []string // pieces sent and not read yet
+	readErr  error    // given instead of a timeout when nothing is unread
+	askErr   error    // given when a status request is written
+	stuck    bool     // a status request is never accepted
+	babbling bool     // always has more to read
 }
 
 func (f *fakePrinter) Find() ([]printer.Printer, error) {
@@ -44,7 +53,7 @@ func (f *fakePrinter) connect(printers ...printer.Printer) {
 	f.connected = printers
 }
 
-func (f *fakePrinter) Open(p printer.Printer) (io.WriteCloser, error) {
+func (f *fakePrinter) Open(p printer.Printer) (printer.Session, error) {
 	if f.openErr != nil {
 		return nil, f.openErr
 	}
@@ -69,10 +78,48 @@ type fakeSession struct {
 
 func (s *fakeSession) Close() error { return nil }
 
-func (s *fakeSession) Write(data []byte) (int, error) {
+func (s *fakeSession) ReadWithin(limit time.Duration, buf []byte) (int, error) {
 	f := s.printer
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	switch {
+	case f.babbling:
+		return copy(buf, "0"), nil
+	case len(f.unread) > 0:
+		n := copy(buf, f.unread[0])
+		if f.unread[0] = f.unread[0][n:]; f.unread[0] == "" {
+			f.unread = f.unread[1:]
+		}
+		return n, nil
+	case f.readErr != nil:
+		return 0, f.readErr
+	}
+	return 0, os.ErrDeadlineExceeded // without waiting, to keep tests fast
+}
+
+// ask answers a status request.
+func (f *fakePrinter) ask() (int, error) {
+	f.asked++
+	if f.askErr != nil {
+		return 0, f.askErr
+	}
+	if f.replies == nil {
+		f.unread = append(f.unread, readyReply)
+	}
+	f.unread = append(f.unread, f.replies...)
+	return len("~HS"), nil
+}
+
+func (s *fakeSession) Write(data []byte) (int, error) {
+	f := s.printer
+	if f.stuck {
+		select {}
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if string(data) == "~HS" {
+		return f.ask()
+	}
 	var err error
 	if f.failAfter > 0 && len(data) > f.failAfter {
 		data, err = data[:f.failAfter], errors.New("unplugged")
@@ -209,7 +256,7 @@ func TestStatusNamesThePrinter(t *testing.T) {
 
 	r := request(t, "GET", url+"/v1/status", "", nil)
 
-	want := `{"version":"` + helper.Version + `","printer":"KASSEN E4602"}`
+	want := `{"version":"` + helper.Version + `","printer":"KASSEN E4602","ready":true}`
 	if r.status != http.StatusOK || r.body != want {
 		t.Errorf("got %d %s, want %s", r.status, r.body, want)
 	}

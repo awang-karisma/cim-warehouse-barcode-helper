@@ -15,9 +15,9 @@ func (h *Helper) deliver(ctx context.Context, data []byte) (printer.Printer, *fa
 	if fail != nil {
 		return p, fail
 	}
-	session, err := h.conn.Open(p)
-	if err != nil {
-		return p, &failure{Code: codePrinterNotAnswering, Message: fmt.Sprintf("can't open %s: %v", p.Name, err)}
+	session, fail := h.openReady(p)
+	if fail != nil {
+		return p, fail
 	}
 	defer session.Close()
 	if ctx.Err() != nil {
