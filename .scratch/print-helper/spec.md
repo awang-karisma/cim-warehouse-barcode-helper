@@ -94,7 +94,7 @@ Before sending, the Helper asks the Label Printer whether it is ready. If it isn
 - **Print request:** JSON with the printer language and the print data as text. The MVP accepts only `zpl`. It replies once the printer has accepted all the data or the attempt has failed.
 - A successful reply means the printer accepted the data, not that every label came out. The KASSEN accepts a job and still reports ready with no Label Roll loaded, so staff must check that the labels came out.
 - Every failure has a stable code, a plain English message for logs, and a field saying whether anything may have been sent.
-- Failures before sending: address not allowed, invalid request, unsupported language, request too large, printer not found, out of paper, cover open, paused, and printer not answering.
+- Failures before sending: address not allowed, invalid request, unsupported language, request too large, printer not found, out of paper, cover open, paused, printer not answering, and shutting down (the Helper was quit while the job was waiting).
 - Failure after sending has started: interrupted. Some labels may have printed, so the caller must not resend automatically.
 
 ### Access
