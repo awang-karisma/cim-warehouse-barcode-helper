@@ -183,8 +183,6 @@ Before sending, the Helper asks the Label Printer whether it is ready. If it isn
 - In standard ZPL, the first line's second and third fields are out of paper and paused, and the second line's third field is head (cover) open. Each is `1` when there is a problem.
 - Cover open is the only one of these the KASSEN was seen to report. With no Label Roll, even after a label was sent, it still gave the ready reply. It also did after the pause command `~PP`, but it may have ignored that command, and it has no pause button. Ticket 01 has every reply.
 
-**To prove first, because it could change the design:**
-
-1. The hosted web app, on its HTTPS address, can reach the Helper from Zen, the browser on the development PC. Browsers may ask for permission before a website contacts a local address.
+**Reaching the Helper from Zen:** the hosted web app can reach a program on the development PC from Zen, after the user allows it in a permission prompt. Without the remember box ticked, every new tab asks again. If the user blocks it, the web app only sees a general network error, probably the same as when the Helper isn't running. Ticket 02 has the details.
 
 **Earlier plan:** the README in the `ricing/warehouse-print-helper` project is superseded by this spec wherever they differ.
